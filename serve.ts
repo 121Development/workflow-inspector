@@ -2,22 +2,33 @@
 // Serves the canvas app and a small repo-integration API.
 //
 // Repo root: by default the PARENT of this folder (drop workflow-inspector/
-// into any repo and it inspects that repo). Override with WF_ROOT=/path.
+// into any repo and it inspects that repo). Override with --root /path or
+// WF_ROOT=/path; the flag wins over the env var.
 //
 // Security: binds 127.0.0.1 only; file reads are jailed to the repo root
 // (lexically AND via realpath, so symlinks can't escape); Host/Origin guards
 // block DNS-rebinding and cross-origin mutations; the only writable paths are
-// workflow.canvas.json and workflow.baseline.json inside this folder. No
-// shell execution.
+// workflow.canvas.json and workflow.baseline.json in the install dir by
+// default, or under the explicit root override. No shell execution.
 
-import { join, resolve, sep } from "node:path";
-import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { computeDiff } from "./diff";
+import { assertDirectory, makeSafeResolve, pickRootOverride, resolveRootConfig } from "./paths";
 
 const DIR = import.meta.dir;
-const ROOT = resolve(process.env.WF_ROOT || resolve(DIR, ".."));
-const WORKFLOW = join(DIR, "workflow.canvas.json");
-const BASELINE = join(DIR, "workflow.baseline.json");
+let ROOT: string;
+let STATE_DIR: string;
+try {
+  const override = pickRootOverride(Bun.argv, process.env);
+  ({ root: ROOT, stateDir: STATE_DIR } = resolveRootConfig(DIR, override));
+  assertDirectory(ROOT);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+const WORKFLOW = join(STATE_DIR, "workflow.canvas.json");
+const BASELINE = join(STATE_DIR, "workflow.baseline.json");
 const PORT = Number(process.env.PORT || 4747);
 const MAX_PREVIEW_BYTES = 262144;
 
@@ -39,24 +50,7 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
-// Resolve a repo-relative path inside ROOT or return null.
-// Jail is enforced twice: lexically (no .., no absolute, prefix check) and
-// physically (realpath — a symlink under ROOT pointing outside it is rejected).
-const REAL_ROOT = realpathSync(ROOT);
-function safeResolve(p: string): string | null {
-  if (!p || p.startsWith("/") || p.startsWith("~") || /^[A-Za-z]:/.test(p)) return null;
-  if (p.split(/[\\/]/).includes("..")) return null;
-  const abs = resolve(ROOT, p);
-  if (abs !== ROOT && !abs.startsWith(ROOT + sep)) return null;
-  try {
-    const real = realpathSync(abs);
-    if (real !== REAL_ROOT && !real.startsWith(REAL_ROOT + sep)) return null;
-  } catch {
-    // Path doesn't exist (yet) — lexical checks already passed; existence
-    // checks downstream will report false. Nothing to follow, nothing to leak.
-  }
-  return abs;
-}
+const safeResolve = makeSafeResolve(ROOT);
 
 const NODE_TYPES = new Set(["question", "search", "skill", "analyze", "branch", "output"]);
 function validWorkflow(data: any): string | null {

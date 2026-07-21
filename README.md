@@ -15,10 +15,12 @@ Requires [Bun](https://bun.sh). No build step, no database, no cloud — one ser
 
 ## Using it in your own repo
 
-Drop this folder into any repo (e.g. as `workflow-inspector/`) and it inspects the **parent** directory: file references on nodes are validated against that repo, missing paths flag amber, and clicking a path in the Files tab previews the file. To point somewhere else:
+Drop this folder into any repo (e.g. as `workflow-inspector/`) and it inspects the **parent** directory: file references on nodes are validated against that repo, missing paths flag amber, and clicking a path in the Files tab previews the file. To point somewhere else, use `--root` or `WF_ROOT`; the flag wins over the env var, and both the canvas state files plus repo-file checks anchor to that root:
 
 ```bash
 WF_ROOT=/path/to/repo bun start
+bun start -- --root /path/to/repo
+bun serve.ts --root /path/to/repo
 PORT=4748 bun start   # run multiple instances side by side
 ```
 
