@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+
+# Per-deployment state — each repo keeps its own canvas; the app's built-in
+# seed workflow serves as the demo on first run.
+workflow.canvas.json
+workflow.baseline.json
+
+# Junk guard: some tooling writes literal unexpanded '${HOME}' paths
+${HOME}/

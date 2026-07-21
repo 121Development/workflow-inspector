@@ -1,0 +1,15 @@
+{
+  "name": "workflow-inspector",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Visual workflow canvas for agent workflows — node editor, live markdown spec, repo file integration, and baseline-diff change tracking that turns your edits into an agent to-do list",
+  "license": "MIT",
+  "scripts": {
+    "start": "bun serve.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
+}
