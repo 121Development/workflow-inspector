@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join, resolve } from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { assertDirectory, makeSafeResolve, pickRootOverride, resolveRootConfig } from "./paths";
 
@@ -113,5 +113,29 @@ describe("makeSafeResolve", () => {
     const root = makeTempDir();
     const safeResolve = makeSafeResolve(root);
     expect(safeResolve("~/secret")).toBeNull();
+  });
+});
+
+describe("makeSafeResolve hardening", () => {
+  test("existing target returns its realpath, not the lexical alias", () => {
+    const root = mkdtempSync(join(tmpdir(), "wfroot-"));
+    const dir = join(root, "sub");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "real.txt"), "x");
+    symlinkSync(join(dir, "real.txt"), join(root, "alias.txt"));
+    const safe = makeSafeResolve(root);
+    const out = safe("alias.txt");
+    expect(out).toBe(realpathSync(join(dir, "real.txt")));
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("nonexistent leaf under a dir symlinked outside the root returns null", () => {
+    const root = mkdtempSync(join(tmpdir(), "wfroot-"));
+    const outside = mkdtempSync(join(tmpdir(), "wfout-"));
+    symlinkSync(outside, join(root, "escape"));
+    const safe = makeSafeResolve(root);
+    expect(safe("escape/ghost.txt")).toBeNull();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   });
 });

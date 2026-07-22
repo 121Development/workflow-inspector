@@ -74,10 +74,28 @@ export function makeSafeResolve(root: string): (p: string) => string | null {
     try {
       const real = realpathSync(abs);
       if (real !== realRoot && !real.startsWith(realRoot + sep)) return null;
+      // Return the resolved path so the object authorized is the object
+      // opened — a symlink swapped in after this check can't redirect the
+      // read, because callers never touch the lexical alias again.
+      return real;
     } catch {
-      // Path doesn't exist (yet) — lexical checks already passed; existence
-      // checks downstream will report false. Nothing to follow, nothing to leak.
+      // Path doesn't exist (yet): contain the nearest existing ancestor via
+      // realpath so a symlinked directory can't smuggle a nonexistent leaf
+      // outside the jail.
+      let ancestor = abs;
+      let real: string | null = null;
+      while (real === null) {
+        const next = resolve(ancestor, "..");
+        if (next === ancestor) return null;
+        ancestor = next;
+        try {
+          real = realpathSync(ancestor);
+        } catch {
+          if (ancestor === root) return null;
+        }
+      }
+      if (real !== realRoot && !real.startsWith(realRoot + sep)) return null;
+      return abs;
     }
-    return abs;
   };
 }
